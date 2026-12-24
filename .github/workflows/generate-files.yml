@@ -27,9 +27,29 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # https://github.com/marketplace/actions/bring-your-own-badge
+  badge_job:
+    needs: generate-files
+    if: ${{ always () }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Release status badge
+        uses: RubbaBoy/BYOB@v1.3.0
+        with:
+          NAME: release-status
+          LABEL: 'Release status'
+          STATUS: ${{ needs.generate-files.outputs.release_status }}
+          COLOR: ${{ needs.generate-files.outputs.release_color }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
   generate-files:
     # Use the latest Ubuntu GitHub-hosted runner.
     runs-on: ubuntu-latest
+    outputs:
+      release_status: ${{ steps.release_status.outputs.data }}
+      release_color: ${{ steps.release_status.outputs.color }}
 
     # Grant permission to create tags/releases in the repository.
     permissions:
@@ -201,6 +221,7 @@ jobs:
       # - files from both live_data_release/ and snapshots_release/ are uploaded
       # - make_latest: true marks this as the latest release
       - name: Create Release
+        id: create_release
         if: github.event_name != 'pull_request' && steps.publish_gate.outputs.enabled == 'true'
         uses: softprops/action-gh-release@v2
         with:
@@ -230,4 +251,30 @@ jobs:
         shell: bash
         run: |
           rm -rf live_data_release snapshots_release release_files.txt
-
+      
+      # Step: Deermine the release status for the badge based on the outcomes of the create_release and publish_gate steps.
+      - name: Determine release status
+        id: release_status
+        if: ${{ always() }}
+        env:
+          CREATE_OUTCOME: ${{ steps.create_release.outcome }}
+          PUBLISH_GATE_OUTCOME: ${{ steps.publish_gate.outcome }}
+          PUBLISH_ENABLED: ${{ steps.publish_gate.outputs.enabled }}
+          EVENT_NAME: ${{ github.event_name }}
+        shell: bash
+        run: |
+          if [[ "$CREATE_OUTCOME" == "success" ]]; then
+            echo "data=passing" >> "$GITHUB_OUTPUT"
+            echo "color=00EE00" >> "$GITHUB_OUTPUT"
+          elif [[ "$CREATE_OUTCOME" == "failure" ||
+                  "$PUBLISH_GATE_OUTCOME" != "success" ]]; then
+            echo "data=failing" >> "$GITHUB_OUTPUT"
+            echo "color=FF0000" >> "$GITHUB_OUTPUT"
+          elif [[ "$EVENT_NAME" == "pull_request" ||
+                  "$PUBLISH_ENABLED" != "true" ]]; then
+            echo "data=skipped" >> "$GITHUB_OUTPUT"
+            echo "color=AAAAAA" >> "$GITHUB_OUTPUT"
+          else
+            echo "data=failing" >> "$GITHUB_OUTPUT"
+            echo "color=FF0000" >> "$GITHUB_OUTPUT"
+          fi
