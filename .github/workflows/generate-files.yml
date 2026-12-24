@@ -264,17 +264,17 @@ jobs:
         shell: bash
         run: |
           if [[ "$CREATE_OUTCOME" == "success" ]]; then
-            echo "data=passing" >> "$GITHUB_OUTPUT"
+            echo "data=successful" >> "$GITHUB_OUTPUT"
             echo "color=00EE00" >> "$GITHUB_OUTPUT"
           elif [[ "$CREATE_OUTCOME" == "failure" ||
                   "$PUBLISH_GATE_OUTCOME" != "success" ]]; then
-            echo "data=failing" >> "$GITHUB_OUTPUT"
+            echo "data=failed" >> "$GITHUB_OUTPUT"
             echo "color=FF0000" >> "$GITHUB_OUTPUT"
           elif [[ "$EVENT_NAME" == "pull_request" ||
                   "$PUBLISH_ENABLED" != "true" ]]; then
             echo "data=skipped" >> "$GITHUB_OUTPUT"
             echo "color=AAAAAA" >> "$GITHUB_OUTPUT"
           else
-            echo "data=failing" >> "$GITHUB_OUTPUT"
+            echo "data=failed" >> "$GITHUB_OUTPUT"
             echo "color=FF0000" >> "$GITHUB_OUTPUT"
           fi
